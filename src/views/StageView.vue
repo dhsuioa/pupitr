@@ -35,6 +35,10 @@ const wake = useWakeLock()
 const area = ref<HTMLDivElement>()
 
 const item = computed(() => items.value[pos.value.item])
+// ?i за пределами (пункт удалили, сетлист сократился) — встаём на последний, а не в пустоту.
+watch(() => items.value.length, (n) => {
+  if (n && pos.value.item > n - 1) pos.value = { item: n - 1, screen: 0 }
+}, { immediate: true })
 const piece = computed(() => {
   const it = item.value
   return it && 'piece' in it ? app.pieces.find((p) => p.id === it.piece) : undefined
@@ -73,8 +77,14 @@ watch(contentKey, async () => {
   planNote.value = ''
   content.value = null
   count.value = 1
+  // У нового содержимого своя раскладка: старый номер экрана невалиден. −1 («последний») живёт до раскладки.
+  if (pos.value.screen > 0) pos.value = { ...pos.value, screen: 0 }
   const it = item.value
-  if (!it) return
+  if (!it) {
+    // Без этого «Загружаем…» висело бы вечно.
+    content.value = { kind: 'text', text: single ? 'Пьеса не найдена' : 'Сетлист не найден' }
+    return
+  }
   if (!('piece' in it)) {
     content.value = { kind: 'text', text: it.sec ? `${it.label} · ${Math.round(it.sec / 60)} мин` : it.label }
     return fixScreen()
@@ -267,7 +277,17 @@ function onTap(e: MouseEvent) {
 
 const pressedAt = new Map<string, number>()
 function onKeyDown(e: KeyboardEvent) {
-  if (menu.value || !keyAction(e.key)) return
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    menu.value = !menu.value
+    return
+  }
+  // Меню открыто: клавиши педали не должны дотягиваться до select и кнопок.
+  if (menu.value) {
+    if (keyAction(e.key)) e.preventDefault()
+    return
+  }
+  if (!keyAction(e.key)) return
   e.preventDefault()
   if (!e.repeat) pressedAt.set(e.key, e.timeStamp) // время события, а не обработки: рендер не удлиняет нажатие
 }
@@ -283,7 +303,8 @@ const go = (k: number) => {
   pos.value = { item: k, screen: 0 }
   menu.value = false
 }
-const exit = () => router.push(single ? `/piece/${id}` : `/setlist/${id}`)
+// replace, а не push: «назад» браузера не должно возвращать на сцену.
+const exit = () => router.replace(single ? `/piece/${id}` : `/setlist/${id}`)
 
 onMounted(() => {
   addEventListener('keydown', onKeyDown)
@@ -298,11 +319,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="fixed inset-0 flex flex-col bg-neutral-950">
+  <main
+    class="fixed inset-0 flex flex-col bg-neutral-950 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+  >
     <div v-if="!wake.ok.value" class="bg-amber-300 px-3 py-1 text-center text-sm text-black">
       Экран может погаснуть — выключите автоблокировку в настройках телефона
     </div>
-    <div ref="area" class="relative flex-1 overflow-hidden" @click="onTap">
+    <div ref="area" class="relative flex-1 touch-manipulation overflow-hidden select-none" @click="onTap">
       <PdfScreen v-if="content?.kind === 'pdf'" :key="contentKey" :blob="content.blob" :screen="pos.screen" @count="onPdfCount" @error="onRenderError" />
       <XmlScreen
         v-else-if="content?.kind === 'xml'" :key="contentKey" :xml="content.xml" :screen="pos.screen"
@@ -312,7 +335,10 @@ onBeforeUnmount(() => {
         {{ content?.kind === 'text' ? content.text : 'Загружаем…' }}
       </div>
     </div>
-    <button class="absolute left-2 top-2 z-10 rounded bg-neutral-800/80 px-3 py-1 text-neutral-200" @click.stop="menu = true">≡</button>
+    <button
+      class="absolute left-2 top-2 z-10 rounded bg-neutral-800/80 px-3 py-1 text-neutral-200"
+      aria-label="Меню (Esc)" title="Меню (Esc)" @click.stop="menu = true"
+    >≡</button>
     <div class="pointer-events-none absolute right-2 top-2 z-10 rounded bg-neutral-800/80 px-2 text-sm text-neutral-300">
       <span v-if="running" class="text-green-400">▶ </span>{{ pos.item + 1 }}/{{ items.length }}
     </div>

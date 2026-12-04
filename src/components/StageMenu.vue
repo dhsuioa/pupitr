@@ -16,7 +16,7 @@ const zoom = (d: number) => (prefs.value = { ...prefs.value, zoom: Math.min(2.5,
   <div class="absolute inset-0 z-20 overflow-y-auto bg-neutral-950/95 p-4 text-neutral-100" @click.stop>
     <div class="mx-auto max-w-lg space-y-5">
       <div class="flex items-center justify-between">
-        <button class="btn" @click="emit('close')">Закрыть</button>
+        <button class="btn" @click="emit('close')">Закрыть (Esc)</button>
         <button class="link" @click="emit('exit')">Выйти со сцены</button>
       </div>
       <section class="space-y-1">

@@ -14,6 +14,11 @@ describe('step', () => {
     expect(step({ item: 1, screen: 2 }, 1, 3, 2)).toEqual({ item: 1, screen: 2 })
     expect(step({ item: 0, screen: 0 }, -1, 3, 2)).toEqual({ item: 0, screen: 0 })
   })
+  it('экран −1 (последний, ещё не посчитан): вперёд — в следующий пункт, назад — ждём раскладку', () => {
+    expect(step({ item: 1, screen: -1 }, 1, 1, 3)).toEqual({ item: 2, screen: 0 })
+    expect(step({ item: 1, screen: -1 }, -1, 1, 3)).toEqual({ item: 1, screen: -1 })
+    expect(step({ item: 2, screen: -1 }, 1, 1, 3)).toEqual({ item: 2, screen: -1 })
+  })
 })
 
 describe('keyAction и tapAction', () => {

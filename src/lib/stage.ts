@@ -4,6 +4,11 @@
 export type Pos = { item: number; screen: number }
 
 export function step(pos: Pos, dir: 1 | -1, count: number, items: number): Pos {
+  // Экран −1 — «последний», число экранов ещё неизвестно: вперёд — следующий пункт, назад — ждём раскладку.
+  if (pos.screen < 0) {
+    if (dir === 1 && pos.item < items - 1) return { item: pos.item + 1, screen: 0 }
+    return pos
+  }
   if (dir === 1) {
     if (pos.screen < count - 1) return { ...pos, screen: pos.screen + 1 }
     return pos.item < items - 1 ? { item: pos.item + 1, screen: 0 } : pos

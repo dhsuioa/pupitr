@@ -36,12 +36,21 @@ function layout() {
   emit('layout', screens, systemOfMeasure)
 }
 
+let loaded = false
+let timer = 0
 function render() {
+  if (!loaded) return // до окончания load GraphicSheet нет — рендерить нечего
   osmd!.zoom = props.zoom
   osmd!.render()
   layout()
 }
+// Перерисовка OSMD тяжёлая: повороты и шаги масштаба сливаем в один прогон.
+function renderSoon() {
+  clearTimeout(timer)
+  timer = window.setTimeout(render, 150)
+}
 
+let observer: ResizeObserver | null = null
 onMounted(async () => {
   osmd = new OpenSheetMusicDisplay(sheet.value!, {
     autoResize: false,
@@ -55,14 +64,20 @@ onMounted(async () => {
   try {
     // Документ, а не строка: OSMD принимает строку только с <?xml…?> в начале.
     await osmd.load(parseXml(props.xml))
+    loaded = true
     render()
-    addEventListener('resize', render)
+    // ResizeObserver, а не resize окна: на сцене меняется и сам контейнер (плашки, поворот).
+    observer = new ResizeObserver(renderSoon)
+    observer.observe(box.value!)
   } catch (e) {
     emit('error', errorMessage(e)) // иначе музыкант видит белый лист без объяснений
   }
 })
-onBeforeUnmount(() => removeEventListener('resize', render))
-watch(() => props.zoom, render)
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  observer?.disconnect()
+})
+watch(() => props.zoom, renderSoon)
 </script>
 
 <template>
