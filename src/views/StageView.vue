@@ -144,15 +144,23 @@ async function withTempo(ms: Measure[]): Promise<Played[] | null> {
   return played(src, fallback)
 }
 
+// Разобранные такты текущего файла: перераскладка (поворот, масштаб) не разбирает XML заново.
+let msCache: { key: string; ms: Measure[] } | null = null
+let planSeq = 0
 async function xmlPlan(screens: number[], systemOfMeasure: number[]) {
-  const ticket = seq
+  const ticket = ++planSeq // у раскладки своя гонка: seq меняется только при смене файла
   const c = content.value
   if (c?.kind !== 'xml') return
-  const p = await withTempo(readMeasures(parseXml(c.full)))
-  if (ticket !== seq) return
-  planNote.value = p ? '' : 'Нет темпа: задайте BPM и доли в карточке пьесы'
-  const sys = (m: number) => systemOfMeasure[Math.min(m, systemOfMeasure.length - 1)] ?? 0
-  plan.value = p ? makePlan(p.map((x) => ({ ...x, screen: screenOf(screens, sys(x.measure)) })), 0) : null
+  try {
+    if (msCache?.key !== contentKey.value) msCache = { key: contentKey.value, ms: readMeasures(parseXml(c.full)) }
+    const p = await withTempo(msCache.ms)
+    if (ticket !== planSeq) return
+    planNote.value = p ? '' : 'Нет темпа: задайте BPM и доли в карточке пьесы'
+    const sys = (m: number) => systemOfMeasure[Math.min(m, systemOfMeasure.length - 1)] ?? 0
+    plan.value = p ? makePlan(p.map((x) => ({ ...x, screen: screenOf(screens, sys(x.measure)) })), 0) : null
+  } catch (e) {
+    if (ticket === planSeq) planNote.value = `Автолистание недоступно: ${errorMessage(e)}`
+  }
 }
 
 async function pdfPlan(pages: number) {
@@ -241,7 +249,11 @@ function toggle() {
     pausedAt = { t: now(), screen: pos.value.screen }
     return stop()
   }
-  if (!plan.value) return flash(planNote.value || (piece.value ? 'Автолистание ещё готовится' : 'Здесь нет нот'))
+  if (!plan.value) {
+    // «Готовится» честно только пока ноты грузятся; для текста и ошибок говорим, что листать нечего.
+    const c = content.value
+    return flash(planNote.value || (c?.kind === 'text' || !piece.value ? 'Здесь нет нот' : 'Автолистание ещё готовится'))
+  }
   const ev = plan.value.events
   const from = pausedAt
     ? pausedAt.screen === pos.value.screen ? pausedAt.t : eventTimeNear(ev, pos.value.screen, pausedAt.t)
@@ -261,11 +273,17 @@ function act(a: Action) {
     const k = eventIndexAt(ev, now())
     const target = a === 'next' ? k + 1 : Math.max(0, k - 1)
     if (target < ev.length) {
-      seek(ev[target].t)
+      // Часы — по нотному времени события: иначе поправка отставала бы на lead тактов.
+      seek(ev[target].natural ?? ev[target].t)
       pos.value = { ...pos.value, screen: ev[target].screen }
       return
     }
-    stop() // после последнего события «вперёд» — дальше по сетлисту
+    // После последнего события «вперёд» — сразу следующий пункт, где бы ни стоял экран.
+    stop()
+    if (a === 'next') {
+      pos.value = step({ item: pos.value.item, screen: count.value - 1 }, 1, count.value, items.value.length)
+      return
+    }
   }
   pos.value = step(pos.value, a === 'next' ? 1 : -1, count.value, items.value.length)
 }

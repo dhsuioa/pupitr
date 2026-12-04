@@ -31,7 +31,6 @@ const confirmDelete = ref(false)
 const partOf = (f: FileRow) =>
   f.position_id === null ? 'Партитура' : app.positions.find((p) => p.id === f.position_id)?.name ?? '—'
 const mine = (f: FileRow) => f.position_id !== null && f.position_id === app.me?.position_id
-const hasTwin = (f: FileRow) => files.value.some((g) => g.kind === 'musicxml' && g.position_id === f.position_id)
 const num = (s: string) => (s.trim() ? Number(s.replace(',', '.')) : null)
 
 const save = () => run(async () => {
@@ -91,8 +90,9 @@ const remove = () => run(async () => {
             <button v-if="app.isOwner" :disabled="busy" class="link" @click="run(() => app.deleteFile(f))">Удалить</button>
           </div>
           <p class="break-all text-xs text-neutral-400">{{ f.name }}</p>
+          <!-- Поле видно и при паре MusicXML: ручная разметка тактов главнее пары. -->
           <input
-            v-if="app.isOwner && f.kind === 'pdf' && !hasTwin(f)" :value="f.bars_per_page?.join(' ') ?? ''"
+            v-if="app.isOwner && f.kind === 'pdf'" :value="f.bars_per_page?.join(' ') ?? ''"
             class="input mt-0 text-sm" placeholder="Тактов на страницах, например: 12 14 13"
             aria-label="Тактов на страницах через пробел"
             @change="saveBars(f, ($event.target as HTMLInputElement).value)"

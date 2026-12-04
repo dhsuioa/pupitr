@@ -50,10 +50,18 @@ describe('sliceScreens', () => {
 describe('расписание', () => {
   const pl = (screens: number[], dur = 2) => screens.map((screen, k) => ({ start: k * dur, dur, screen }))
   it('без упреждения — экран меняется в начале первого такта на нём', () => {
-    expect(schedule(pl([0, 0, 1, 1, 2]), 0)).toEqual([{ t: 0, screen: 0 }, { t: 4, screen: 1 }, { t: 8, screen: 2 }])
+    expect(schedule(pl([0, 0, 1, 1, 2]), 0)).toEqual([
+      { t: 0, screen: 0, natural: 0 },
+      { t: 4, screen: 1, natural: 4 },
+      { t: 8, screen: 2, natural: 8 },
+    ])
   })
   it('упреждение в такт — когда начинается последний такт страницы', () => {
-    expect(schedule(pl([0, 0, 1, 1, 2]), 1)).toEqual([{ t: 0, screen: 0 }, { t: 2, screen: 1 }, { t: 6, screen: 2 }])
+    expect(schedule(pl([0, 0, 1, 1, 2]), 1)).toEqual([
+      { t: 0, screen: 0, natural: 0 },
+      { t: 2, screen: 1, natural: 4 },
+      { t: 6, screen: 2, natural: 8 },
+    ])
   })
   it('повтор назад возвращает на ранний экран', () => {
     expect(schedule(pl([0, 1, 0, 1]), 0).map((e) => e.screen)).toEqual([0, 1, 0, 1])
@@ -62,6 +70,10 @@ describe('расписание', () => {
     expect(schedule(pl([0, 1, 2]), 3).map((e) => e.t)).toEqual([0, 0, 0])
   })
   it('план знает общую длительность', () => expect(makePlan(pl([0, 1]), 0).total).toBe(4))
+  it('старт со страницы — по нотному времени, без отставания на упреждение', () => {
+    const ev = schedule(pl([0, 0, 1, 1, 2]), 1)
+    expect(eventTimeNear(ev, 1, 0)).toBe(4) // не 2: часы с самого верха страницы
+  })
 })
 
 describe('поиск по расписанию', () => {

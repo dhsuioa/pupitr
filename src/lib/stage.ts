@@ -68,17 +68,18 @@ export function savePrefs(p: Prefs) {
 }
 
 // Расписание автолистания: в момент t показать экран screen.
-export type Ev = { t: number; screen: number }
+// natural — нотное время верха экрана, без сдвига на упреждение: старт и поправку ведём по нему.
+export type Ev = { t: number; screen: number; natural?: number }
 export type Plan = { events: Ev[]; total: number }
 
 // lead — на сколько тактов раньше листать (PDF): глаз музыканта уже прочитал последний такт страницы.
 export function schedule(played: { start: number; screen: number }[], lead: number): Ev[] {
   if (!played.length) return []
-  const ev: Ev[] = [{ t: 0, screen: played[0].screen }]
+  const ev: Ev[] = [{ t: 0, screen: played[0].screen, natural: 0 }]
   for (let k = 1; k < played.length; k++) {
     if (played[k].screen === played[k - 1].screen) continue
     const t = played[Math.max(0, k - lead)].start
-    ev.push({ t: Math.max(t, ev[ev.length - 1].t), screen: played[k].screen })
+    ev.push({ t: Math.max(t, ev[ev.length - 1].t), screen: played[k].screen, natural: played[k].start })
   }
   return ev
 }
@@ -95,9 +96,13 @@ export function eventIndexAt(events: Ev[], t: number): number {
 }
 
 // Показ экрана, ближайший к моменту ref: свежий старт (ref = 0) — первый показ, после паузы — тот же проход повтора.
+// Берём нотное время: сдвинутое на упреждение t заставило бы часы отставать на lead тактов.
 export function eventTimeNear(events: Ev[], screen: number, ref: number): number {
   let best: number | null = null
-  for (const e of events) if (e.screen === screen && (best === null || Math.abs(e.t - ref) < Math.abs(best - ref))) best = e.t
+  for (const e of events) {
+    const t = e.natural ?? e.t
+    if (e.screen === screen && (best === null || Math.abs(t - ref) < Math.abs(best - ref))) best = t
+  }
   return best ?? ref
 }
 

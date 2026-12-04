@@ -29,7 +29,11 @@ export function readMeasures(doc: Document): Measure[] {
     const d = m.querySelector('attributes > divisions')
     if (d) divisions = num(d) || 1
     const time = m.querySelector('attributes > time')
-    if (time) timeQuarters = (num(time.querySelector('beats')) * 4) / (num(time.querySelector('beat-type')) || 4)
+    if (time) {
+      // Составной размер пишут как 3+2 — считаем по сумме долей.
+      const beats = (time.querySelector('beats')?.textContent ?? '0').split('+').reduce((a, s) => a + Number(s.trim()), 0)
+      timeQuarters = (beats * 4) / (num(time.querySelector('beat-type')) || 4)
+    }
     let pos = 0
     let max = 0
     for (const el of m.children) {
@@ -82,10 +86,6 @@ export function unfold(ms: Measure[]): number[] {
   let jumped = false
   while (i < n && out.length < 10 * n) {
     const m = ms[i]
-    if (m.forward && section !== i) {
-      section = i
-      pass = 1
-    }
     if (m.endingStart) {
       const end = endingEnd(i)
       const take = jumped ? !ms[end + 1]?.endingStart : m.endingStart.includes(pass)
@@ -94,8 +94,14 @@ export function unfold(ms: Measure[]): number[] {
         continue
       }
     }
+    // Проверка |: — после выбора вольты: повтор внутри второй вольты не сбивает счёт проходов.
+    if (m.forward && section !== i) {
+      section = i
+      pass = 1
+    }
     out.push(i)
     if (jumped && m.fine) break
+    // To Coda без D.C./D.S. не срабатывает — как и в воспроизведении MuseScore.
     if (jumped && m.tocoda !== null) {
       const c = label('coda', m.tocoda, i + 1)
       if (c >= 0) {

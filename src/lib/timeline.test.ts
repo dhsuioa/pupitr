@@ -5,7 +5,7 @@ import { borrowTempos, duration, pageOfMeasure, played, quarterTempo, readMeasur
 
 // Такт с паузой нужной длины; inner — барлайны и указания.
 const M = (inner = '', dur = 4) => `<measure>${inner}<note><rest/><duration>${dur}</duration></note></measure>`
-function doc(measures: string[], { divisions = 1, time = [4, 4], tempo = 120 as number | null } = {}) {
+function doc(measures: string[], { divisions = 1, time = [4, 4] as (number | string)[], tempo = 120 as number | null } = {}) {
   const head = `<attributes><divisions>${divisions}</divisions><time><beats>${time[0]}</beats><beat-type>${time[1]}</beat-type></time></attributes>${
     tempo ? `<direction><sound tempo="${tempo}"/></direction>` : ''
   }`
@@ -34,6 +34,9 @@ describe('unfold', () => {
   it('вольты 1 и 2', () => {
     expect(order(doc([M(), M(volta('1') + back()), M(volta('2'))]))).toEqual([0, 1, 0, 2])
   })
+  it('вторая вольта сама с повтором |: :| — играется дважды, а не пропускается', () => {
+    expect(order(doc([M(fwd), M(volta('1') + back()), M(fwd + volta('2') + back())]))).toEqual([0, 1, 0, 2, 2])
+  })
   it('вольта «1, 2» и вольта 3', () => {
     expect(order(doc([M(fwd), M(volta('1, 2') + back(3)), M(volta('3'))]))).toEqual([0, 1, 0, 1, 0, 2])
   })
@@ -42,6 +45,10 @@ describe('unfold', () => {
   })
   it('D.S. al Coda', () => {
     const d = doc([M(), M(sound('segno="s"')), M(sound('tocoda="c"')), M(sound('dalsegno="s"')), M(sound('coda="c"'))])
+    expect(order(d)).toEqual([0, 1, 2, 3, 1, 2, 4])
+  })
+  it('метки MuseScore с суффиксами: tocoda="coda", а знак — coda="codab"', () => {
+    const d = doc([M(), M(sound('segno="segno"')), M(sound('tocoda="coda"')), M(sound('dalsegno="segno"')), M(sound('coda="codab"'))])
     expect(order(d)).toEqual([0, 1, 2, 3, 1, 2, 4])
   })
   it('D.C. al Coda — dacapo плюс tocoda, как пишет MuseScore', () => {
@@ -66,6 +73,9 @@ describe('played и duration', () => {
   })
   it('затакт короче полного такта', () => {
     expect(played(readMeasures(doc([M('', 1), M()])), null)!.map((x) => x.dur)).toEqual([0.5, 2])
+  })
+  it('составной размер 3+2/8 — по сумме долей, а не NaN', () => {
+    expect(readMeasures(doc([M()], { time: ['3+2', 8] }))[0].timeQuarters).toBe(2.5)
   })
   it('аккорд и второй голос не удлиняют такт, divisions учитываются', () => {
     const chord = '<note><duration>16</duration></note><note><chord/><duration>16</duration></note><backup><duration>16</duration></backup><note><duration>16</duration></note>'
