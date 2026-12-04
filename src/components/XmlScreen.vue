@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { sliceScreens } from '../lib/stage'
 import { parseXml } from '../lib/musicxml'
 import { errorMessage } from '../lib/errors'
 
-const props = defineProps<{ xml: string; screen: number; zoom: number }>()
+const props = defineProps<{ xml: string; screen: number; zoom: number; highlight?: number | null }>()
 const emit = defineEmits<{ layout: [screens: number[], systemOfMeasure: number[]]; error: [message: string] }>()
 const box = ref<HTMLDivElement>()
 const sheet = ref<HTMLDivElement>()
 const tops = ref<number[]>([0]) // верх каждого экрана, px
+const bounds = ref<{ top: number; bottom: number }[]>([]) // границы строк, px — для подсветки
+const sysOfMeasure = ref<number[]>([])
 // ponytail: unitInPixels из VexFlowMusicSheetDrawer OSMD 2.2; сверить при смене версии
 const UNIT = 10
 let osmd: OpenSheetMusicDisplay | null = null
@@ -33,8 +35,22 @@ function layout() {
     if (sys) last = systems.indexOf(sys)
     return last
   })
+  bounds.value = px
+  sysOfMeasure.value = systemOfMeasure
   emit('layout', screens, systemOfMeasure)
 }
+
+const curTop = computed(() => tops.value[Math.max(0, Math.min(props.screen, tops.value.length - 1))])
+// Полоса подсветки текущей строки: сиблинг sheet (OSMD чистит sheet при перерисовке),
+// поэтому сами вычитаем тот же translateY, что применён к sheet.
+const hl = computed(() => {
+  const m = props.highlight
+  if (m == null || !bounds.value.length) return null
+  const sys = sysOfMeasure.value[Math.min(m, sysOfMeasure.value.length - 1)] ?? 0
+  const b = bounds.value[Math.min(sys, bounds.value.length - 1)]
+  if (!b) return null
+  return { top: `${b.top - curTop.value}px`, height: `${Math.max(0, b.bottom - b.top)}px` }
+})
 
 let loaded = false
 let timer = 0
@@ -81,10 +97,11 @@ watch(() => props.zoom, renderSoon)
 </script>
 
 <template>
-  <div ref="box" class="h-full w-full overflow-hidden bg-white">
+  <div ref="box" class="relative h-full w-full overflow-hidden bg-white">
     <div
       ref="sheet"
-      :style="{ transform: `translateY(-${tops[Math.max(0, Math.min(screen, tops.length - 1))]}px)` }"
+      :style="{ transform: `translateY(-${curTop}px)` }"
     />
+    <div v-if="hl" class="pointer-events-none absolute inset-x-0 z-10 bg-amber-300/25" :style="hl" />
   </div>
 </template>

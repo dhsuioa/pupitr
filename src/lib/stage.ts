@@ -50,8 +50,11 @@ export function sliceScreens(systems: { top: number; bottom: number }[], height:
 export type Prefs = { prefer: 'pdf' | 'musicxml'; zoom: number; lead: number }
 const PREFS = 'pupitr-prefs'
 
+// Масштаб по умолчанию под ширину экрана: на планшете ноты сразу читаемые, на телефоне компактные.
+const defaultZoom = (width: number) => Math.min(2, Math.max(1, Math.round(width / 100) / 10))
+
 export function loadPrefs(width: number): Prefs {
-  const base: Prefs = { prefer: width < 700 ? 'musicxml' : 'pdf', zoom: 1, lead: 1 }
+  const base: Prefs = { prefer: width < 700 ? 'musicxml' : 'pdf', zoom: defaultZoom(width), lead: 1 }
   try {
     return { ...base, ...JSON.parse(localStorage.getItem(PREFS) ?? '{}') }
   } catch {
@@ -92,6 +95,13 @@ export function makePlan(played: { start: number; dur: number; screen: number }[
 export function eventIndexAt(events: Ev[], t: number): number {
   let k = 0
   while (k + 1 < events.length && events[k + 1].t <= t) k++
+  return k
+}
+
+// Индекс последнего начавшегося элемента — текущий такт во время хода.
+export function lastStartedAt(starts: { start: number }[], t: number): number {
+  let k = 0
+  while (k + 1 < starts.length && starts[k + 1].start <= t) k++
   return k
 }
 

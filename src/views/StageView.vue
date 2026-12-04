@@ -7,7 +7,7 @@ import { extractPart, parseXml, readMusicXml } from '../lib/musicxml'
 import { withTimeout } from '../lib/offline'
 import { pickFile } from '../lib/parts'
 import {
-  LONG_PRESS_MS, eventIndexAt, eventTimeNear, keyAction, linearPlayed, loadPrefs, makePlan, savePrefs, screenOf, step, tapAction,
+  LONG_PRESS_MS, eventIndexAt, eventTimeNear, keyAction, lastStartedAt, linearPlayed, loadPrefs, makePlan, savePrefs, screenOf, step, tapAction,
   type Action, type Plan, type Pos,
 } from '../lib/stage'
 import { borrowTempos, pageOfMeasure, played, quarterTempo, readMeasures, type Measure, type Played } from '../lib/timeline'
@@ -147,6 +147,8 @@ async function withTempo(ms: Measure[]): Promise<Played[] | null> {
 // Разобранные такты текущего файла: перераскладка (поворот, масштаб) не разбирает XML заново.
 let msCache: { key: string; ms: Measure[] } | null = null
 let planSeq = 0
+const playedXml = shallowRef<Played[] | null>(null) // такты с временем — для подсветки текущей строки
+const curMeasure = ref<number | null>(null)
 async function xmlPlan(screens: number[], systemOfMeasure: number[]) {
   const ticket = ++planSeq // у раскладки своя гонка: seq меняется только при смене файла
   const c = content.value
@@ -155,6 +157,7 @@ async function xmlPlan(screens: number[], systemOfMeasure: number[]) {
     if (msCache?.key !== contentKey.value) msCache = { key: contentKey.value, ms: readMeasures(parseXml(c.full)) }
     const p = await withTempo(msCache.ms)
     if (ticket !== planSeq) return
+    playedXml.value = p
     planNote.value = p ? '' : 'Нет темпа: задайте BPM и доли в карточке пьесы'
     const sys = (m: number) => systemOfMeasure[Math.min(m, systemOfMeasure.length - 1)] ?? 0
     plan.value = p ? makePlan(p.map((x) => ({ ...x, screen: screenOf(screens, sys(x.measure)) })), 0) : null
@@ -228,6 +231,8 @@ function tick() {
   if (t >= p.total) return stop()
   const s = p.events[eventIndexAt(p.events, t)].screen
   if (pos.value.screen !== s) pos.value = { ...pos.value, screen: s }
+  const px = playedXml.value
+  curMeasure.value = px?.length ? px[lastStartedAt(px, t)].measure : null
   raf = requestAnimationFrame(tick)
 }
 function seek(t: number) {
@@ -241,6 +246,7 @@ function start(t: number) {
 }
 function stop() {
   running.value = false
+  curMeasure.value = null
   cancelAnimationFrame(raf)
 }
 
@@ -347,7 +353,7 @@ onBeforeUnmount(() => {
       <PdfScreen v-if="content?.kind === 'pdf'" :key="contentKey" :blob="content.blob" :screen="pos.screen" @count="onPdfCount" @error="onRenderError" />
       <XmlScreen
         v-else-if="content?.kind === 'xml'" :key="contentKey" :xml="content.xml" :screen="pos.screen"
-        :zoom="prefs.zoom" @layout="onLayout" @error="onRenderError"
+        :zoom="prefs.zoom" :highlight="running ? curMeasure : null" @layout="onLayout" @error="onRenderError"
       />
       <div v-else class="flex h-full items-center justify-center p-6 text-center text-2xl text-neutral-200">
         {{ content?.kind === 'text' ? content.text : 'Загружаем…' }}

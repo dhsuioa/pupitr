@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventIndexAt, eventTimeNear, keyAction, linearPlayed, makePlan, schedule, screenOf, sliceScreens, step, tapAction } from './stage'
+import { eventIndexAt, eventTimeNear, keyAction, lastStartedAt, linearPlayed, loadPrefs, makePlan, schedule, screenOf, sliceScreens, step, tapAction } from './stage'
 
 describe('step', () => {
   it('вперёд по экранам, потом в следующий пункт', () => {
@@ -47,6 +47,19 @@ describe('sliceScreens', () => {
   it('нет строк — один экран', () => expect(sliceScreens([], 300)).toEqual([0]))
 })
 
+describe('настройки по умолчанию', () => {
+  it('масштаб под ширину: телефон — 100%, планшет — крупнее, потолок 200%', () => {
+    expect(loadPrefs(390).zoom).toBe(1)
+    expect(loadPrefs(1400).zoom).toBe(1.4)
+    expect(loadPrefs(2352).zoom).toBe(2)
+    expect(loadPrefs(4000).zoom).toBe(2)
+  })
+  it('формат: узкий экран — MusicXML, широкий — PDF', () => {
+    expect(loadPrefs(390).prefer).toBe('musicxml')
+    expect(loadPrefs(1400).prefer).toBe('pdf')
+  })
+})
+
 describe('расписание', () => {
   const pl = (screens: number[], dur = 2) => screens.map((screen, k) => ({ start: k * dur, dur, screen }))
   it('без упреждения — экран меняется в начале первого такта на нём', () => {
@@ -91,6 +104,12 @@ describe('поиск по расписанию', () => {
   })
   it('экран нотной строки — последний экран, начавшийся не позже неё', () => {
     expect([0, 1, 2, 3, 4].map((s) => screenOf([0, 2, 4], s))).toEqual([0, 0, 1, 1, 2])
+  })
+  it('такт в момент t — последний начавшийся', () => {
+    const p = [{ start: 0 }, { start: 2 }, { start: 4 }]
+    expect(lastStartedAt(p, -1)).toBe(0)
+    expect(lastStartedAt(p, 3)).toBe(1)
+    expect(lastStartedAt(p, 100)).toBe(2)
   })
   it('ручной PDF: лишние значения тактов не уводят за последнюю страницу', () => {
     expect(linearPlayed([1, 1, 1], 2, 2).map((p) => p.screen)).toEqual([0, 1, 1])
