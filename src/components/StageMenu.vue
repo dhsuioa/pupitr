@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { useApp, type SetlistItem } from '../stores/app'
 import type { Prefs } from '../lib/stage'
+import type { Piece } from '../lib/types'
 
-defineProps<{ items: SetlistItem[]; current: number }>()
+const props = defineProps<{ items: SetlistItem[]; current: number; piece?: Piece | null }>()
 const emit = defineEmits<{ go: [k: number]; close: []; exit: [] }>()
 const prefs = defineModel<Prefs>('prefs', { required: true })
 const viewAs = defineModel<string | null>('viewAs', { required: true })
@@ -12,6 +14,32 @@ const title = (it: SetlistItem) =>
 const zoom = (d: number) => (prefs.value = { ...prefs.value, zoom: Math.min(2.5, Math.max(0.5, +(prefs.value.zoom + d).toFixed(2))), zoomManual: true })
 // Возврат к автомасштабу по ширине экрана.
 const zoomAuto = () => (prefs.value = { ...prefs.value, zoomManual: false, zoom: Math.min(2, Math.max(1, Math.round(innerWidth / 100) / 10)) })
+
+// Темп текущей пьесы — тот же, что в её карточке; сохраняется по уходу из поля.
+const bpm = ref('')
+const beats = ref('')
+watch(
+  () => props.piece,
+  (p) => {
+    bpm.value = p?.bpm ? String(p.bpm) : ''
+    beats.value = p?.beats_per_bar ? String(p.beats_per_bar) : ''
+  },
+  { immediate: true },
+)
+const num = (s: string) => (s.trim() ? Number(s.replace(',', '.')) : null)
+function saveTempo() {
+  const p = props.piece
+  if (!p) return
+  const b = num(bpm.value)
+  const bt = num(beats.value)
+  if ((b !== null && !(b > 0)) || (bt !== null && !(Number.isInteger(bt) && bt > 0))) {
+    // Невалидное не сохраняем — возвращаем, что было.
+    bpm.value = p.bpm ? String(p.bpm) : ''
+    beats.value = p.beats_per_bar ? String(p.beats_per_bar) : ''
+    return
+  }
+  void app.savePiece({ id: p.id, title: p.title, duration_sec: p.duration_sec, bpm: b, beats_per_bar: bt })
+}
 </script>
 
 <template>
@@ -48,6 +76,14 @@ const zoomAuto = () => (prefs.value = { ...prefs.value, zoomManual: false, zoom:
           <button class="btn" @click="zoom(-0.1)">−</button>
           <button class="btn" @click="zoom(0.1)">+</button>
           <button v-if="prefs.zoomManual" class="btn" @click="zoomAuto">Авто</button>
+        </div>
+      </section>
+      <section v-if="piece" class="space-y-2">
+        <h2 class="font-medium">Темп пьесы</h2>
+        <p class="text-sm text-neutral-400">Нужен для автолистания и подсветки, если темпа нет в самом файле.</p>
+        <div class="flex gap-2">
+          <label class="block flex-1">BPM <input v-model="bpm" inputmode="decimal" class="input" @change="saveTempo" /></label>
+          <label class="block flex-1">Долей в такте <input v-model="beats" inputmode="numeric" class="input" @change="saveTempo" /></label>
         </div>
       </section>
       <section class="space-y-2">

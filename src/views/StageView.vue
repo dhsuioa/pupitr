@@ -216,10 +216,19 @@ function onPdfCount(n: number) {
   onCount(n)
   pdfPlan(n)
 }
+// Запоминаем раскладку: после смены BPM в меню план перестраивается без перерисовки нот.
+let lastLayout: { key: string; screens: number[]; systemOfMeasure: number[] } | null = null
 function onLayout(screens: number[], systemOfMeasure: number[]) {
+  lastLayout = { key: contentKey.value, screens, systemOfMeasure }
   onCount(screens.length)
   xmlPlan(screens, systemOfMeasure)
 }
+watch(() => [piece.value?.bpm, piece.value?.beats_per_bar], () => {
+  plan.value = null
+  planNote.value = ''
+  if (content.value?.kind === 'xml' && lastLayout?.key === contentKey.value) xmlPlan(lastLayout.screens, lastLayout.systemOfMeasure)
+  else if (content.value?.kind === 'pdf') pdfPlan(count.value)
+})
 watch(() => prefs.value.lead, () => {
   if (content.value?.kind === 'pdf') pdfPlan(count.value)
 })
@@ -360,6 +369,11 @@ onBeforeUnmount(() => {
       <div v-else class="flex h-full items-center justify-center p-6 text-center text-2xl text-neutral-200">
         {{ content?.kind === 'text' ? content.text : 'Загружаем…' }}
       </div>
+      <button
+        v-if="!running"
+        class="absolute left-1/2 top-1/2 z-10 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-800/70 pl-2 text-4xl text-neutral-100"
+        aria-label="Старт автолистания (пробел)" title="Старт автолистания (пробел)" @click.stop="toggle()"
+      >▶</button>
     </div>
     <button
       class="absolute left-2 top-2 z-10 rounded bg-neutral-800/80 px-3 py-1 text-neutral-200"
@@ -375,7 +389,7 @@ onBeforeUnmount(() => {
       {{ toast }}
     </div>
     <StageMenu
-      v-if="menu" v-model:prefs="prefs" v-model:view-as="viewAs" :items="items" :current="pos.item"
+      v-if="menu" v-model:prefs="prefs" v-model:view-as="viewAs" :items="items" :current="pos.item" :piece="piece ?? null"
       @go="go" @close="menu = false" @exit="exit"
     />
   </main>
