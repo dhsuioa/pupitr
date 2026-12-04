@@ -369,11 +369,21 @@ onBeforeUnmount(() => {
       <div v-else class="flex h-full items-center justify-center p-6 text-center text-2xl text-neutral-200">
         {{ content?.kind === 'text' ? content.text : 'Загружаем…' }}
       </div>
-      <button
-        v-if="!running"
-        class="absolute left-1/2 top-1/2 z-10 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-800/70 pl-2 text-4xl text-neutral-100"
-        aria-label="Старт автолистания (пробел)" title="Старт автолистания (пробел)" @click.stop="toggle()"
-      >▶</button>
+      <div class="absolute inset-x-0 bottom-4 z-10 flex items-center justify-center gap-6">
+        <button
+          class="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-800/70 text-xl text-neutral-100"
+          aria-label="Назад (←)" title="Назад (←)" @click.stop="act('prev')"
+        >⏮</button>
+        <button
+          class="flex h-20 w-20 items-center justify-center rounded-full bg-neutral-800/70 text-3xl text-neutral-100"
+          :class="running ? '' : 'pl-1'"
+          aria-label="Старт / пауза (пробел)" title="Старт / пауза (пробел)" @click.stop="toggle()"
+        >{{ running ? '⏸' : '▶' }}</button>
+        <button
+          class="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-800/70 text-xl text-neutral-100"
+          aria-label="Вперёд (→)" title="Вперёд (→)" @click.stop="act('next')"
+        >⏭</button>
+      </div>
     </div>
     <button
       class="absolute left-2 top-2 z-10 rounded bg-neutral-800/80 px-3 py-1 text-neutral-200"
