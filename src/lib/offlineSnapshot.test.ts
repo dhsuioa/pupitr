@@ -32,6 +32,8 @@ describe('cacheFiles', () => {
   it('просим браузер не стирать кэш до начала скачивания, а не после', async () => {
     const persist = vi.fn(async () => true)
     Object.defineProperty(navigator, 'storage', { value: { persist }, configurable: true })
+    // jsdom-Blob без .stream ломает undici-Response на Node 22 (CI); тесту нужен только вызов persist.
+    vi.stubGlobal('Response', class { constructor(_body?: unknown) {} })
     ;(globalThis as { caches?: unknown }).caches = {
       open: async () => ({ match: async () => undefined, put: async () => {} }),
     }
