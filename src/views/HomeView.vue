@@ -37,14 +37,15 @@ const create = () => run(async () => {
   <main class="mx-auto max-w-lg space-y-4 p-6">
     <header class="flex items-center justify-between">
       <h1 class="text-2xl font-semibold">Пюпитр</h1>
-      <nav v-if="app.me" class="flex gap-4">
-        <RouterLink to="/library" class="link">Библиотека</RouterLink>
+      <nav v-if="app.me || app.user" class="flex gap-4">
+        <RouterLink v-if="app.me" to="/library" class="link">Библиотека</RouterLink>
         <RouterLink to="/settings" class="link">Настройки</RouterLink>
       </nav>
     </header>
     <!-- Ошибка — отдельной строкой: если снимок есть, сетлисты остаются видны. -->
     <p v-if="app.loadError" class="text-red-400">
       {{ app.loadError }} <button class="link" @click="app.reload()">Повторить</button>
+      <button v-if="!app.me" class="link" @click="signOut">Выйти</button>
     </p>
     <template v-if="!app.me">
       <template v-if="!app.loadError">
@@ -69,7 +70,7 @@ const create = () => run(async () => {
       </RouterLink>
       <p v-if="!app.setlists.length" class="text-sm text-neutral-400">Сетлистов пока нет.</p>
       <form v-if="app.isOwner" class="flex gap-2" @submit.prevent="create">
-        <input v-model="title" class="input mt-0" placeholder="Новый сетлист" />
+        <input v-model="title" class="input mt-0" placeholder="Новый сетлист" aria-label="Название нового сетлиста" />
         <button :disabled="busy" class="btn">Создать</button>
       </form>
     </template>

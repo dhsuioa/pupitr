@@ -12,9 +12,27 @@ describe('errorMessage', () => {
     expect(errorMessage({ code: 'otp_expired', message: 'Token has expired or is invalid' })).toMatch(/Код неверный/)
   })
 
-  it('слишком частые запросы кода', () => {
-    expect(errorMessage({ code: 'over_email_send_rate_limit', message: 'rate limit' })).toMatch(/Подождите минуту/)
-    expect(errorMessage({ code: 'over_request_rate_limit', message: 'rate limit' })).toMatch(/Подождите минуту/)
+  it('слишком частые запросы кода — лимит бывает минутным и часовым, не обещаем минуту', () => {
+    expect(errorMessage({ code: 'over_email_send_rate_limit', message: 'rate limit' })).toMatch(/Подождите/)
+    expect(errorMessage({ code: 'over_email_send_rate_limit', message: 'rate limit' })).not.toMatch(/минуту/)
+    expect(errorMessage({ code: 'over_request_rate_limit', message: 'rate limit' })).toMatch(/Подождите/)
+  })
+
+  it('письмо не отправилось — сбой почтовой службы', () => {
+    expect(errorMessage({ code: 'unexpected_failure', message: 'Error sending magic link email' })).toMatch(/письмо/i)
+    expect(errorMessage({ code: 'unexpected_failure', message: 'Error sending magic link email' })).not.toMatch(/Error sending/)
+  })
+
+  it('несуществующая почта', () => {
+    expect(errorMessage({ code: 'email_address_invalid', message: 'Email address is invalid' })).toMatch(/почт/i)
+  })
+
+  it('вступление без входа', () => {
+    expect(errorMessage({ code: 'P0001', message: 'not_signed_in' })).toMatch(/войдите/i)
+  })
+
+  it('буфер обмена запрещён браузером', () => {
+    expect(errorMessage({ name: 'NotAllowedError', message: 'Write permission denied.' })).toMatch(/скопир/i)
   })
 
   it('устаревшая ссылка-приглашение', () => {
@@ -22,7 +40,14 @@ describe('errorMessage', () => {
   })
 
   it('позиция с файлами', () => {
-    expect(errorMessage({ code: '23503', message: 'violates foreign key constraint' })).toMatch(/есть файлы/)
+    expect(
+      errorMessage({ code: '23503', message: 'violates foreign key constraint "files_position_id_fkey"' }),
+    ).toMatch(/есть файлы/)
+  })
+
+  it('23503 не про позицию — общая фраза, а не «есть файлы»', () => {
+    const msg = errorMessage({ code: '23503', message: 'insert or update violates foreign key constraint "members_position_id_fkey"' })
+    expect(msg).not.toMatch(/есть файлы/)
   })
 
   it('прочее — исходный текст или общая фраза', () => {

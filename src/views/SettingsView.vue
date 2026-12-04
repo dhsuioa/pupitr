@@ -11,18 +11,35 @@ const { busy, error, run } = useAction()
 const name = ref(app.me?.display_name ?? '')
 const newPosition = ref('')
 const confirmRemove = ref<string | null>(null)
+const confirmDeletePos = ref<string | null>(null)
+const confirmReset = ref(false)
 const copied = ref(false)
 const persisted = ref<boolean | null>(null)
 onMounted(async () => (persisted.value = (await navigator.storage?.persisted?.()) ?? null))
 const inviteUrl = computed(() => `${location.origin}${import.meta.env.BASE_URL}#/join/${app.inviteToken}`)
-const positionName = (id: string | null) => app.positions.find((p) => p.id === id)?.name ?? 'партитура'
+const positionName = (m: { position_id: string | null; role: string }) =>
+  m.position_id
+    ? (app.positions.find((p) => p.id === m.position_id)?.name ?? 'партитура')
+    : m.role === 'owner'
+      ? 'партитура'
+      : 'не выбран'
 const value = (e: Event) => (e.target as HTMLInputElement).value
 
 const saveName = () => run(() => app.updateMe({ display_name: name.value.trim() || null }))
 const addPosition = () => run(async () => {
   if (!newPosition.value.trim()) return
-  await app.savePositions([{ name: newPosition.value.trim(), sort: app.positions.length }])
+  const sort = Math.max(-1, ...app.positions.map((p) => p.sort)) + 1
+  await app.savePositions([{ name: newPosition.value.trim(), sort }])
   newPosition.value = ''
+})
+const deletePosition = (id: string) => run(async () => {
+  await app.deletePosition(id)
+  confirmDeletePos.value = null
+})
+const resetInvite = () => run(async () => {
+  await app.resetInvite()
+  confirmReset.value = false
+  copied.value = false
 })
 const rename = (p: Position, text: string) => run(() => app.savePositions([{ ...p, name: text.trim() || p.name }]))
 const saveAliases = (p: Position, text: string) =>
@@ -45,14 +62,18 @@ const signOut = () => app.signOut().then(() => router.replace('/login'))
       <h1 class="text-2xl font-semibold">Настройки</h1>
       <RouterLink to="/" class="link">Назад</RouterLink>
     </header>
-    <p v-if="error" class="text-red-400">{{ error }}</p>
+    <!-- Страница длинная — ошибку показываем плашкой снизу, иначе её не видно. -->
+    <p v-if="error" class="fixed inset-x-0 bottom-0 z-10 bg-red-950 px-4 py-3 text-center text-red-200">{{ error }}</p>
 
     <PositionPicker />
 
     <section class="space-y-2">
       <h2 class="font-medium">Как вас зовут</h2>
       <form class="flex gap-2" @submit.prevent="saveName">
-        <input v-model="name" class="input mt-0" placeholder="Имя для списка участников" />
+        <input
+          v-model="name" class="input mt-0" placeholder="Имя для списка участников"
+          aria-label="Имя для списка участников"
+        />
         <button :disabled="busy" class="btn">Сохранить</button>
       </form>
     </section>
@@ -63,7 +84,8 @@ const signOut = () => app.signOut().then(() => router.replace('/login'))
         <p class="break-all text-sm">{{ inviteUrl }}</p>
         <div class="flex gap-2">
           <button :disabled="busy" class="btn" @click="copy">{{ copied ? 'Скопировано' : 'Копировать' }}</button>
-          <button :disabled="busy" class="btn" @click="run(app.resetInvite)">Сбросить</button>
+          <button v-if="!confirmReset" :disabled="busy" class="btn" @click="confirmReset = true">Сбросить</button>
+          <button v-else :disabled="busy" class="btn bg-red-300" @click="resetInvite">Точно сбросить</button>
         </div>
         <p class="text-sm text-neutral-400">После сброса старая ссылка перестаёт работать, а уже вступившие остаются.</p>
       </section>
@@ -76,18 +98,34 @@ const signOut = () => app.signOut().then(() => router.replace('/login'))
         </p>
         <div v-for="(p, i) in app.positions" :key="p.id" class="space-y-1 rounded border border-neutral-700 p-2">
           <div class="flex items-center gap-2">
-            <input :value="p.name" class="input mt-0" @change="rename(p, value($event))" />
-            <button class="link" :disabled="busy || i === 0" @click="move(i, -1)">↑</button>
-            <button class="link" :disabled="busy || i === app.positions.length - 1" @click="move(i, 1)">↓</button>
-            <button class="link" :disabled="busy" @click="run(() => app.deletePosition(p.id))">Удалить</button>
+            <input
+              :value="p.name" class="input mt-0" aria-label="Название позиции"
+              @change="rename(p, value($event))"
+            />
+            <button class="link" :disabled="busy || i === 0" aria-label="Выше" @click="move(i, -1)">↑</button>
+            <button
+              class="link" :disabled="busy || i === app.positions.length - 1" aria-label="Ниже"
+              @click="move(i, 1)"
+            >↓</button>
+            <button
+              v-if="confirmDeletePos !== p.id" class="link" :disabled="busy"
+              @click="confirmDeletePos = p.id"
+            >Удалить</button>
+            <button
+              v-else class="link text-red-400" :disabled="busy" @click="deletePosition(p.id)"
+            >Точно удалить</button>
           </div>
           <input
             :value="p.aliases.join(', ')" class="input mt-0 text-sm" placeholder="Trumpet in B♭ 1, Tpt. 1"
+            aria-label="Имена партий в файлах MuseScore через запятую"
             @change="saveAliases(p, value($event))"
           />
         </div>
         <form class="flex gap-2" @submit.prevent="addPosition">
-          <input v-model="newPosition" class="input mt-0" placeholder="Новая позиция, например «Бас»" />
+          <input
+            v-model="newPosition" class="input mt-0" placeholder="Новая позиция, например «Бас»"
+            aria-label="Новая позиция"
+          />
           <button :disabled="busy" class="btn">Добавить</button>
         </form>
       </section>
@@ -96,7 +134,7 @@ const signOut = () => app.signOut().then(() => router.replace('/login'))
         <h2 class="font-medium">Участники</h2>
         <div v-for="m in app.members" :key="m.user_id" class="flex items-center justify-between gap-2">
           <span>
-            {{ m.display_name || m.email }} · {{ positionName(m.position_id) }}
+            {{ m.display_name || m.email }} · {{ positionName(m) }}
             <template v-if="m.role === 'owner'"> · руководитель</template>
           </span>
           <template v-if="m.role !== 'owner'">

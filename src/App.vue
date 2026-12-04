@@ -26,7 +26,7 @@ watch(() => app.user, (u) => {
   <RouterView />
   <div
     v-if="needRefresh && !onStage"
-    class="fixed inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-amber-300 p-3 text-black"
+    class="fixed inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-amber-300 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-black"
   >
     <span>Есть обновление приложения</span>
     <button class="rounded bg-black px-3 py-1 text-white" @click="updateServiceWorker()">Обновить</button>

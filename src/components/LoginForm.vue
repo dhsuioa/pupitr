@@ -29,13 +29,15 @@ const verify = () => run(async () => {
   </form>
   <form v-else class="space-y-3" @submit.prevent="verify">
     <p>Код отправлен на {{ email }}. Письмо может идти минуту, загляните и в «Спам».</p>
-    <input
-      v-model="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required
-      class="input tracking-widest" placeholder="Код из письма"
-    />
+    <label class="block">Код из письма
+      <input
+        v-model="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required
+        class="input tracking-widest" placeholder="Код из письма"
+      />
+    </label>
     <div class="flex items-center gap-4">
       <button :disabled="busy" class="btn">Войти</button>
-      <button type="button" class="link" @click="step = 'email'">Другая почта</button>
+      <button type="button" class="link" @click="step = 'email'; error = ''">Другая почта</button>
     </div>
   </form>
   <p v-if="error" class="mt-3 text-red-400">{{ error }}</p>

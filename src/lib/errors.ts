@@ -16,9 +16,18 @@ export function errorMessage(e: unknown): string {
   const msg = err.message ?? ''
   if (isNetworkError(e)) return 'Нет связи с сервером. Проверьте интернет или включите VPN.'
   if (err.code === 'otp_expired') return 'Код неверный или устарел. Запросите новый.'
-  if (err.code?.startsWith('over_')) return 'Слишком часто. Подождите минуту и попробуйте снова.'
+  // Лимит писем бывает минутным и часовым — точный срок не обещаем.
+  if (err.code?.startsWith('over_')) return 'Слишком часто. Подождите немного и попробуйте снова.'
   if (msg.includes('invalid_invite')) return 'Ссылка-приглашение устарела. Попросите у руководителя новую.'
-  if (err.code === '23503') return 'Нельзя удалить: у этой позиции есть файлы.'
+  if (msg.includes('not_signed_in')) return 'Сначала войдите по почте.'
+  if (err.code === 'email_address_invalid') return 'Такой почты не существует. Проверьте адрес.'
+  if (err.code === 'unexpected_failure' && /send|email|smtp/i.test(msg))
+    return 'Письмо не отправилось — сбой почтовой службы. Попробуйте позже или скажите руководителю.'
+  if (err.name === 'NotAllowedError' && /permission|clipboard/i.test(msg))
+    return 'Браузер не дал скопировать. Выделите ссылку и скопируйте вручную.'
+  // 23503 бывает и не про позицию — «есть файлы» только для связки files → positions.
+  if (err.code === '23503' && msg.includes('files_position_id'))
+    return 'Нельзя удалить: у этой позиции есть файлы.'
   return msg || 'Что-то пошло не так.'
 }
 
