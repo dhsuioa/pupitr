@@ -68,6 +68,10 @@ let t0 = 0 // момент performance.now(), соответствующий н�
 let raf = 0
 let pausedAt: { t: number; screen: number } | null = null
 
+// Объявлены до watch: он срабатывает сразу при setup и зовёт stop(), который их трогает.
+const playedXml = shallowRef<Played[] | null>(null) // такты с временем — для подсветки текущей строки
+const curMeasure = ref<number | null>(null)
+
 let seq = 0
 watch(contentKey, async () => {
   const ticket = ++seq
@@ -147,8 +151,6 @@ async function withTempo(ms: Measure[]): Promise<Played[] | null> {
 // Разобранные такты текущего файла: перераскладка (поворот, масштаб) не разбирает XML заново.
 let msCache: { key: string; ms: Measure[] } | null = null
 let planSeq = 0
-const playedXml = shallowRef<Played[] | null>(null) // такты с временем — для подсветки текущей строки
-const curMeasure = ref<number | null>(null)
 async function xmlPlan(screens: number[], systemOfMeasure: number[]) {
   const ticket = ++planSeq // у раскладки своя гонка: seq меняется только при смене файла
   const c = content.value
