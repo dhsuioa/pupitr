@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useApp } from '../stores/app'
 import { errorMessage, useAction } from '../lib/errors'
 import { parseXml, partNames, readMusicXml } from '../lib/musicxml'
-import { conflicts, planUpload, type Analyzed } from '../lib/parts'
+import { conflicts, isPdf, planUpload, type Analyzed } from '../lib/parts'
 import { duration, played, readMeasures } from '../lib/timeline'
 
 const props = defineProps<{ pieceId: string }>()
@@ -22,6 +22,9 @@ const kindOf = (name: string) =>
 async function analyze(file: File): Promise<Analyzed & { seconds: number | null }> {
   const kind = kindOf(file.name)
   if (!kind) return { name: file.name, kind, xmlParts: null, error: 'Не PDF и не MusicXML', seconds: null }
+  // Расширению .pdf не верим: проверяем сигнатуру, битый файл подсвечиваем и пропускаем.
+  if (kind === 'pdf' && !(await isPdf(file)))
+    return { name: file.name, kind, xmlParts: null, error: 'Файл не похож на PDF', seconds: null }
   if (kind === 'pdf') return { name: file.name, kind, xmlParts: null, error: '', seconds: null }
   try {
     const doc = parseXml(await readMusicXml(await file.arrayBuffer(), file.name))

@@ -61,7 +61,7 @@ describe('cacheFiles', () => {
     }
     const progress: number[] = []
     await expect(cacheFiles(['a', 'b', 'c'], fetchFile, (n) => progress.push(n))).rejects.toThrow(/Не скачано 1 из 3/)
-    expect([...store.keys()]).toEqual(['files/a', 'files/c'])
+    expect([...store.keys()]).toEqual(['/files/a', '/files/c'])
     expect(progress).toEqual([1, 2, 3])
   })
 })

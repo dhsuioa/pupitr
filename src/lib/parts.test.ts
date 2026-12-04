@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { conflicts, matchPosition, partFromFileName, pickFile, planUpload } from './parts'
+import { conflicts, isPdf, matchPosition, partFromFileName, pickFile, planUpload } from './parts'
 import type { FileRow, Position } from './types'
+
+describe('isPdf', () => {
+  it('по сигнатуре, а не по расширению', async () => {
+    expect(await isPdf(new Blob(['%PDF-1.7 …']))).toBe(true)
+    expect(await isPdf(new Blob(['<html>не pdf</html>']))).toBe(false)
+  })
+})
 
 const positions: Position[] = [
   { id: 'tp1', name: 'Труба 1', aliases: ['Trumpet in B♭ 1'], sort: 0 },

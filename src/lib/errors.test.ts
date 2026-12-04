@@ -54,6 +54,24 @@ describe('errorMessage', () => {
     expect(errorMessage(new Error('boom'))).toBe('boom')
     expect(errorMessage(undefined)).toBe('Что-то пошло не так.')
   })
+
+  it('место на устройстве кончилось', () => {
+    expect(errorMessage({ name: 'QuotaExceededError', message: 'The quota has been exceeded.' })).toMatch(/место/i)
+  })
+
+  it('сессия отозвана сервером', () => {
+    expect(errorMessage({ message: 'Invalid Refresh Token: Refresh Token Not Found' })).toMatch(/Вход истёк/)
+  })
+
+  it('битый архив .mxl', () => {
+    expect(errorMessage(new Error("Can't find end of central directory : is this a zip file ?"))).toMatch(/MuseScore/)
+  })
+
+  it('ошибки хранилища по-русски', () => {
+    expect(errorMessage({ message: 'The resource already exists', statusCode: '409' })).toMatch(/уже есть/)
+    expect(errorMessage({ message: 'Object not found', statusCode: '404' })).toMatch(/не найден/i)
+    expect(errorMessage({ message: 'The payload exceeded the maximum allowed size', statusCode: '413' })).toMatch(/большой/)
+  })
 })
 
 describe('isNetworkError', () => {

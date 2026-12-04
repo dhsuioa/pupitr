@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Sortable from 'sortablejs'
 import { useApp, type SetlistItem } from '../stores/app'
@@ -65,10 +65,11 @@ const remove = () => run(async () => {
   router.replace('/')
 })
 
-onMounted(() => {
-  if (!app.isOwner || !list.value) return
+let sortable: Sortable | null = null
+function setupSortable() {
+  if (!app.isOwner || !list.value || sortable) return
   let next: Node | null = null
-  Sortable.create(list.value, {
+  sortable = Sortable.create(list.value, {
     handle: '.handle',
     animation: 150,
     onStart: ({ item }) => (next = item.nextSibling),
@@ -81,6 +82,15 @@ onMounted(() => {
       save(reordered)
     },
   })
+}
+onMounted(setupSortable)
+// isOwner может появиться после монтирования (догрузился снимок/сеть) — тогда включаем перетаскивание.
+watch(() => app.isOwner, setupSortable)
+// На время сохранения перетаскивание выключаем: новый жест по старым индексам испортил бы порядок.
+watch(busy, (b) => sortable?.option('disabled', b))
+onUnmounted(() => {
+  sortable?.destroy()
+  sortable = null
 })
 </script>
 
@@ -124,8 +134,8 @@ onMounted(() => {
           <button :disabled="busy || !addPiece" class="btn">Добавить</button>
         </form>
         <form class="flex gap-2" @submit.prevent="addLabel">
-          <input v-model="label" class="input mt-0" placeholder="Пункт без нот: Антракт" />
-          <input v-model="labelTime" class="input mt-0 w-24" placeholder="мин" />
+          <input v-model="label" class="input mt-0" placeholder="Пункт без нот: Антракт" aria-label="Название пункта без нот" />
+          <input v-model="labelTime" class="input mt-0 w-24" placeholder="мин" aria-label="Длительность пункта в минутах" />
           <button :disabled="busy" class="btn">Добавить</button>
         </form>
         <button v-if="!confirmDelete" class="link" @click="confirmDelete = true">Удалить сетлист</button>

@@ -25,6 +25,12 @@ export function errorMessage(e: unknown): string {
     return 'Письмо не отправилось — сбой почтовой службы. Попробуйте позже или скажите руководителю.'
   if (err.name === 'NotAllowedError' && /permission|clipboard/i.test(msg))
     return 'Браузер не дал скопировать. Выделите ссылку и скопируйте вручную.'
+  if (err.name === 'QuotaExceededError') return 'На устройстве кончилось место. Освободите его и повторите.'
+  if (msg.includes('Invalid Refresh Token')) return 'Вход истёк. Войдите снова.'
+  if (msg.includes('central directory')) return 'Файл не читается — это не выгрузка MuseScore (.mxl).'
+  if (msg.includes('The resource already exists')) return 'Такой файл уже есть в хранилище.'
+  if (msg.includes('Object not found')) return 'Файл не найден в хранилище. Обновите страницу.'
+  if (/maximum allowed size|Payload too large/i.test(msg)) return 'Файл слишком большой (лимит 50 МБ).'
   // 23503 бывает и не про позицию — «есть файлы» только для связки files → positions.
   if (err.code === '23503' && msg.includes('files_position_id'))
     return 'Нельзя удалить: у этой позиции есть файлы.'

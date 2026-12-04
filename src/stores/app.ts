@@ -88,10 +88,13 @@ export const useApp = defineStore('app', () => {
       files: must(f),
       setlists: must(s),
     }
-    apply(snap)
-    inviteToken.value = isOwner.value
+    // Токен приглашения считаем до apply: иначе интерфейс на мгновение показывает старый.
+    const own = snap.members.some((x) => x.user_id === u.id && x.role === 'owner')
+    const token = own
       ? must(await supabase.from('band').select('invite_token').single()).invite_token
       : null
+    apply(snap)
+    inviteToken.value = token
     offline.value = false
     loadError.value = ''
     saveSnapshot(snap)
@@ -149,6 +152,9 @@ export const useApp = defineStore('app', () => {
 
   async function signOut() {
     await supabase.auth.signOut().catch(() => {})
+    // Без сети signOut мог не дойти до очистки — стираем сохранённый токен сами.
+    for (const k of Object.keys(localStorage))
+      if (k.startsWith('sb-') && k.endsWith('-auth-token')) localStorage.removeItem(k)
     forget()
   }
 
@@ -198,42 +204,66 @@ export const useApp = defineStore('app', () => {
     await refresh()
   }
 
+  // Один битый файл не обрывает пачку: что загрузилось — сохранено и показано, в конце честная сводка.
   async function upload(pieceId: string, items: UploadItem[]) {
+    const failed: string[] = []
+    const done: UploadItem[] = []
     for (const it of items) {
       const ext = it.file.name.split('.').pop()!.toLowerCase()
       const path = `${pieceId}/${crypto.randomUUID()}.${ext}`
       const position_id = it.choice === 'score' ? null : it.choice
       const old = files.value.find((f) => f.piece_id === pieceId && f.position_id === position_id && f.kind === it.kind)
-      must(await bucket().upload(path, it.file))
-      must(
-        await supabase
-          .from('files')
-          .upsert(
-            // bars_per_page — разметка старого файла; у нового вёрстка может быть другой.
-            { piece_id: pieceId, kind: it.kind, position_id, path, name: it.file.name, part_names: it.partNames, bars_per_page: null },
-            { onConflict: 'piece_id,position_id,kind' },
-          ),
-      )
-      if (old) must(await bucket().remove([old.path]))
+      try {
+        must(await bucket().upload(path, it.file))
+        try {
+          must(
+            await supabase
+              .from('files')
+              .upsert(
+                // bars_per_page — разметка старого файла; у нового вёрстка может быть другой.
+                { piece_id: pieceId, kind: it.kind, position_id, path, name: it.file.name, part_names: it.partNames, bars_per_page: null },
+                { onConflict: 'piece_id,position_id,kind' },
+              ),
+          )
+        } catch (e) {
+          await bucket().remove([path]).catch(() => {}) // сирота в хранилище не нужна
+          throw e
+        }
+        if (old) must(await bucket().remove([old.path]))
+        done.push(it)
+      } catch (e) {
+        failed.push(`${it.file.name}: ${errorMessage(e)}`)
+      }
     }
-    // Подтверждённые имена партий учат позиции: в следующий раз сопоставится само.
+    // Подтверждённые имена партий учат позиции: в следующий раз сопоставится само. Упавшие файлы не учат.
     const learned = positions.value.flatMap((p) => {
       const known = [p.name, ...p.aliases].map(normalize)
-      const add = [...new Set(items.filter((it) => it.choice === p.id && it.partNames.length === 1).map((it) => it.partNames[0]))]
+      const add = [...new Set(done.filter((it) => it.choice === p.id && it.partNames.length === 1).map((it) => it.partNames[0]))]
         .filter((n) => !known.includes(normalize(n)))
       return add.length ? [{ ...p, aliases: [...p.aliases, ...add] }] : []
     })
-    if (learned.length) must(await supabase.from('positions').upsert(learned))
-    await refresh()
+    try {
+      if (learned.length) must(await supabase.from('positions').upsert(learned))
+    } finally {
+      // Что вышло загрузить — показываем, даже если часть упала; reload не бросает, сводка не тонет.
+      await reload()
+    }
+    if (failed.length) throw new Error(`Не загружено ${failed.length} из ${items.length}: ${failed[0]}`)
   }
 
   async function saveSetlist(s: Partial<Setlist> & { title: string; items: SetlistItem[] }): Promise<string> {
-    // Сразу показываем новый порядок, не дожидаясь сервера.
+    // Сразу показываем новый порядок, не дожидаясь сервера; отказ сервера — откатываем показанное.
     const i = setlists.value.findIndex((x) => x.id === s.id)
+    const prev = i >= 0 ? setlists.value[i] : null
     if (i >= 0) setlists.value[i] = { ...setlists.value[i], ...s }
-    const row = must(await supabase.from('setlists').upsert(s).select('id').single())
-    await refresh()
-    return row.id
+    try {
+      const row = must(await supabase.from('setlists').upsert(s).select('id').single())
+      await refresh()
+      return row.id
+    } catch (e) {
+      if (prev && i >= 0) setlists.value[i] = prev
+      throw e
+    }
   }
 
   async function deleteSetlist(id: string) {

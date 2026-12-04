@@ -12,10 +12,16 @@ export type Snapshot = {
 }
 
 const KEY = 'pupitr-snapshot'
+// Версия снимка: формат поменяется — старый снимок отбрасываем, а не гадаем. Без версии — снимок эпохи v1, читается.
+const SNAPSHOT_VERSION = 1
 
 export function loadSnapshot(): Snapshot | null {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    if (!raw || typeof raw !== 'object') return null
+    if (raw.v !== undefined && raw.v !== SNAPSHOT_VERSION) return null
+    const { v: _v, ...snap } = raw
+    return snap as Snapshot
   } catch {
     return null
   }
@@ -23,7 +29,7 @@ export function loadSnapshot(): Snapshot | null {
 
 export function saveSnapshot(s: Snapshot) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s))
+    localStorage.setItem(KEY, JSON.stringify({ ...s, v: SNAPSHOT_VERSION }))
   } catch {
     // ponytail: переполнение localStorage молча пропускаем; библиотека — десятки КБ при лимите 5 МБ
   }
@@ -33,7 +39,7 @@ export const clearSnapshot = () => localStorage.removeItem(KEY)
 
 // Файлы скачанных сетлистов лежат в Cache Storage; путь неизменяем, поэтому ключ — сам путь.
 const CACHE = 'scores'
-const key = (path: string) => `files/${path}`
+export const cacheKey = (path: string) => `/files/${path}`
 
 // Для сетлиста нужны файлы своей позиции и партитуры каждой пьесы.
 export function neededPaths(items: SetlistItem[], files: FileRow[], positionId: string | null): string[] {
@@ -50,24 +56,25 @@ export const offlineStatus = (have: number, total: number): OfflineStatus =>
 // Статус проверяем по факту: Safari может удалить кэш по своим правилам.
 export async function cachedCount(paths: string[]): Promise<number> {
   const cache = await caches.open(CACHE)
-  const hits = await Promise.all(paths.map((p) => cache.match(key(p))))
+  const hits = await Promise.all(paths.map((p) => cache.match(cacheKey(p))))
   return hits.filter(Boolean).length
 }
 
 // Один пропавший файл не обрывает остальные: качаем всё, что можно, и в конце говорим, сколько не вышло.
 export async function cacheFiles(paths: string[], fetchFile: (path: string) => Promise<Blob>, onProgress: (n: number) => void) {
   const cache = await caches.open(CACHE)
+  // Просим не стирать кэш до скачивания (спека: при первом): частичный результат тоже надо беречь.
+  await navigator.storage?.persist?.()
   const failed: unknown[] = []
   let done = 0
   for (const p of paths) {
     try {
-      if (!(await cache.match(key(p)))) await cache.put(key(p), new Response(await fetchFile(p)))
+      if (!(await cache.match(cacheKey(p)))) await cache.put(cacheKey(p), new Response(await fetchFile(p)))
     } catch (e) {
       failed.push(e)
     }
     onProgress(++done)
   }
-  await navigator.storage?.persist?.()
   if (failed.length) throw new Error(`Не скачано ${failed.length} из ${paths.length}: ${errorMessage(failed[0])}`)
 }
 
@@ -77,10 +84,10 @@ export const clearFiles = () => globalThis.caches?.delete(CACHE)
 // Сначала с устройства; если файла там нет — из сети и сразу в кэш.
 export async function getFile(path: string, fetchFile: (path: string) => Promise<Blob>): Promise<Blob> {
   const cache = await caches.open(CACHE)
-  const hit = await cache.match(key(path))
+  const hit = await cache.match(cacheKey(path))
   if (hit) return hit.blob()
   const blob = await fetchFile(path)
-  await cache.put(key(path), new Response(blob))
+  await cache.put(cacheKey(path), new Response(blob))
   return blob
 }
 

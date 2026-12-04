@@ -18,8 +18,13 @@ const form = ref({
   bpm: piece.value?.bpm ? String(piece.value.bpm) : '',
   beats: piece.value?.beats_per_bar ? String(piece.value.beats_per_bar) : '',
 })
-watch(() => piece.value?.duration_sec, (d) => {
-  if (d && !form.value.duration) form.value.duration = formatDuration(d)
+// Пьеса может появиться после монтирования (догрузилась по сети) — заполняем пустые поля, набранное не трогаем.
+watch(piece, (p) => {
+  if (!p) return
+  form.value.title ||= p.title
+  form.value.duration ||= p.duration_sec ? formatDuration(p.duration_sec) : ''
+  form.value.bpm ||= p.bpm ? String(p.bpm) : ''
+  form.value.beats ||= p.beats_per_bar ? String(p.beats_per_bar) : ''
 })
 const confirmDelete = ref(false)
 
@@ -89,6 +94,7 @@ const remove = () => run(async () => {
           <input
             v-if="app.isOwner && f.kind === 'pdf' && !hasTwin(f)" :value="f.bars_per_page?.join(' ') ?? ''"
             class="input mt-0 text-sm" placeholder="Тактов на страницах, например: 12 14 13"
+            aria-label="Тактов на страницах через пробел"
             @change="saveBars(f, ($event.target as HTMLInputElement).value)"
           />
         </div>

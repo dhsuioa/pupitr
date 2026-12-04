@@ -25,6 +25,9 @@ export function partFromFileName(fileName: string, batch: string[]): string | nu
 
 export type Analyzed = { name: string; kind: 'pdf' | 'musicxml' | null; xmlParts: string[] | null; error: string }
 
+// PDF проверяем по сигнатуре: расширение .pdf бывает и у битого или переименованного файла.
+export const isPdf = async (file: Blob) => (await file.slice(0, 5).text()) === '%PDF-'
+
 // Первое предложение для таблицы подтверждения: что это за файл.
 export function planUpload(items: Analyzed[], positions: Position[]): Array<{ partNames: string[]; choice: string }> {
   const names = items.map((i) => i.name)

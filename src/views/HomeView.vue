@@ -13,14 +13,17 @@ const { busy, error, run } = useAction()
 const title = ref('')
 const position = computed(() => app.positions.find((p) => p.id === app.me?.position_id))
 const ready = ref<Record<string, boolean>>({})
+// Ответы cachedCount приходят не в том порядке, что запросы — пишет только последний прогон.
+let checkRun = 0
 watch(
   () => [app.setlists, app.files, app.me?.position_id] as const,
   async () => {
+    const runId = ++checkRun
     const entries = await Promise.all(app.setlists.map(async (s) => {
       const paths = neededPaths(s.items, app.files, app.me?.position_id ?? null)
       return [s.id, paths.length > 0 && (await cachedCount(paths)) === paths.length] as const
     }))
-    ready.value = Object.fromEntries(entries)
+    if (runId === checkRun) ready.value = Object.fromEntries(entries)
   },
   { immediate: true },
 )
