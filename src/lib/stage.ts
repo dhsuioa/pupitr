@@ -47,7 +47,7 @@ export function sliceScreens(systems: { top: number; bottom: number }[], height:
   }
 }
 
-export type Prefs = { prefer: 'pdf' | 'musicxml'; zoom: number; lead: number }
+export type Prefs = { prefer: 'pdf' | 'musicxml'; zoom: number; lead: number; zoomManual?: boolean }
 const PREFS = 'pupitr-prefs'
 
 // Масштаб по умолчанию под ширину экрана: на планшете ноты сразу читаемые, на телефоне компактные.
@@ -56,7 +56,10 @@ const defaultZoom = (width: number) => Math.min(2, Math.max(1, Math.round(width 
 export function loadPrefs(width: number): Prefs {
   const base: Prefs = { prefer: width < 700 ? 'musicxml' : 'pdf', zoom: defaultZoom(width), lead: 1 }
   try {
-    return { ...base, ...JSON.parse(localStorage.getItem(PREFS) ?? '{}') }
+    const p: Prefs = { ...base, ...JSON.parse(localStorage.getItem(PREFS) ?? '{}') }
+    // Ручной масштаб (крутили в меню) важнее; сохранённый «по умолчанию» пересчитываем под экран.
+    if (!p.zoomManual) p.zoom = base.zoom
+    return p
   } catch {
     return base
   }

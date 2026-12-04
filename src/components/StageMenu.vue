@@ -9,7 +9,9 @@ const viewAs = defineModel<string | null>('viewAs', { required: true })
 const app = useApp()
 const title = (it: SetlistItem) =>
   'piece' in it ? (app.pieces.find((p) => p.id === it.piece)?.title ?? 'пьеса удалена') : it.label
-const zoom = (d: number) => (prefs.value = { ...prefs.value, zoom: Math.min(2.5, Math.max(0.5, +(prefs.value.zoom + d).toFixed(2))) })
+const zoom = (d: number) => (prefs.value = { ...prefs.value, zoom: Math.min(2.5, Math.max(0.5, +(prefs.value.zoom + d).toFixed(2))), zoomManual: true })
+// Возврат к автомасштабу по ширине экрана.
+const zoomAuto = () => (prefs.value = { ...prefs.value, zoomManual: false, zoom: Math.min(2, Math.max(1, Math.round(innerWidth / 100) / 10)) })
 </script>
 
 <template>
@@ -41,10 +43,11 @@ const zoom = (d: number) => (prefs.value = { ...prefs.value, zoom: Math.min(2.5,
         </div>
       </section>
       <section class="space-y-2">
-        <h2 class="font-medium">Масштаб MusicXML: {{ Math.round(prefs.zoom * 100) }}%</h2>
+        <h2 class="font-medium">Масштаб MusicXML: {{ Math.round(prefs.zoom * 100) }}%{{ prefs.zoomManual ? '' : ' (авто)' }}</h2>
         <div class="flex gap-2">
           <button class="btn" @click="zoom(-0.1)">−</button>
           <button class="btn" @click="zoom(0.1)">+</button>
+          <button v-if="prefs.zoomManual" class="btn" @click="zoomAuto">Авто</button>
         </div>
       </section>
       <section class="space-y-2">

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { eventIndexAt, eventTimeNear, keyAction, lastStartedAt, linearPlayed, loadPrefs, makePlan, schedule, screenOf, sliceScreens, step, tapAction } from './stage'
 
 describe('step', () => {
@@ -57,6 +57,20 @@ describe('настройки по умолчанию', () => {
   it('формат: узкий экран — MusicXML, широкий — PDF', () => {
     expect(loadPrefs(390).prefer).toBe('musicxml')
     expect(loadPrefs(1400).prefer).toBe('pdf')
+  })
+  it('сохранённый масштаб без ручной пометки не глушит автомасштаб; ручной — важнее', () => {
+    let saved: string | null = null
+    vi.stubGlobal('localStorage', {
+      getItem: () => saved,
+      setItem: (_: string, v: string) => (saved = v),
+    })
+    saved = JSON.stringify({ zoom: 1, lead: 2 })
+    const p = loadPrefs(2352)
+    expect(p.zoom).toBe(2)
+    expect(p.lead).toBe(2)
+    saved = JSON.stringify({ zoom: 1, zoomManual: true })
+    expect(loadPrefs(2352).zoom).toBe(1)
+    vi.unstubAllGlobals()
   })
 })
 
