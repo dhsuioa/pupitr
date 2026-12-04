@@ -338,6 +338,11 @@ const go = (k: number) => {
   pos.value = { item: k, screen: 0 }
   menu.value = false
 }
+// Стрелки панели — соседняя пьеса сетлиста, экраны внутри листаются тапом и педалью.
+const goItem = (d: 1 | -1) => {
+  const k = pos.value.item + d
+  if (k >= 0 && k < items.value.length) go(k)
+}
 // replace, а не push: «назад» браузера не должно возвращать на сцену.
 const exit = () => router.replace(single ? `/piece/${id}` : `/setlist/${id}`)
 
@@ -369,20 +374,26 @@ onBeforeUnmount(() => {
       <div v-else class="flex h-full items-center justify-center p-6 text-center text-2xl text-neutral-200">
         {{ content?.kind === 'text' ? content.text : 'Загружаем…' }}
       </div>
-      <div class="absolute inset-x-0 bottom-4 z-10 flex items-center justify-center gap-6">
+      <div class="absolute inset-x-0 bottom-4 z-10 flex items-center justify-center gap-6 text-neutral-100">
         <button
-          class="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-800/70 text-xl text-neutral-100"
-          aria-label="Назад (←)" title="Назад (←)" @click.stop="act('prev')"
-        >⏮</button>
+          class="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-800/70 disabled:opacity-30"
+          aria-label="Предыдущая пьеса" title="Предыдущая пьеса" :disabled="pos.item <= 0" @click.stop="goItem(-1)"
+        >
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
         <button
-          class="flex h-20 w-20 items-center justify-center rounded-full bg-neutral-800/70 text-3xl text-neutral-100"
-          :class="running ? '' : 'pl-1'"
+          class="flex h-20 w-20 items-center justify-center rounded-full bg-neutral-800/70"
           aria-label="Старт / пауза (пробел)" title="Старт / пауза (пробел)" @click.stop="toggle()"
-        >{{ running ? '⏸' : '▶' }}</button>
+        >
+          <svg v-if="running" class="h-9 w-9" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+          <svg v-else class="ml-1 h-9 w-9" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+        </button>
         <button
-          class="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-800/70 text-xl text-neutral-100"
-          aria-label="Вперёд (→)" title="Вперёд (→)" @click.stop="act('next')"
-        >⏭</button>
+          class="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-800/70 disabled:opacity-30"
+          aria-label="Следующая пьеса" title="Следующая пьеса" :disabled="pos.item >= items.length - 1" @click.stop="goItem(1)"
+        >
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
       </div>
     </div>
     <button
